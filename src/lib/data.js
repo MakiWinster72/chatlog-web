@@ -150,10 +150,12 @@ export function wordFrequency(logs) {
   }
   return [...counts].map(([name,value])=>({name,value})).sort((a,b)=>b.value-a.value).slice(0,15)
 }
-export function csvString(rows, fields) {
+export function csvString(rows, fields, includeHeader = true) {
   const quote = value => { let valueText=text(value); if (/^[\s]*[=+@-]/.test(valueText)) valueText="'"+valueText; return '"'+valueText.replace(/"/g,'""')+'"' }
-  return '\uFEFF'+[fields.map(f=>quote(f.label)).join(','),...rows.map(row=>fields.map(f=>quote(row[f.key])).join(','))].join('\r\n')
+  const lines = rows.map(row=>fields.map(f=>quote(row[f.key])).join(','))
+  if (!includeHeader) return lines.join('\r\n')
+  return '\uFEFF'+[fields.map(f=>quote(f.label)).join(','),...lines].join('\r\n')
 }
 export function download(content, filename, mime = 'text/plain;charset=utf-8') {
-  const url=URL.createObjectURL(new Blob([content],{type:mime})); const a=document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000)
+  const url=URL.createObjectURL(content instanceof Blob ? content : new Blob([content],{type:mime})); const a=document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000)
 }

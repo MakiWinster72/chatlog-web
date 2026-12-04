@@ -1,6 +1,6 @@
 <template>
-  <div class="local-media-page"><PageHeading eyebrow="BEYOND THE WORDS" title="媒体库" description="本地档案中的媒体消息与已关联附件。"/>
-    <div class="notice"><UiIcon name="info" :size="17"/><p>这里统计整个已导入索引中的媒体消息，不代表已找回原始文件。缺失、重名或不支持的附件可逐条处理。</p></div>
+  <div class="local-media-page"><PageHeading title="媒体库"/>
+    <div class="notice"><UiIcon name="info" :size="17"/><p>显示已导入的媒体消息，不代表原始附件已找回。附件问题可逐条处理。</p></div>
     <section class="panel local-media-panel"><div class="local-media-toolbar"><div class="segment-control segmented"><button v-for="option in options" :key="option.value" :class="{active:type===option.value}" @click="type=option.value">{{ option.label }} <small>{{ counts[option.value] || 0 }}</small></button></div><label class="search-field"><UiIcon name="search" :size="16"/><input v-model="query" placeholder="搜索附件或发送者" aria-label="搜索本地媒体"/></label></div>
       <div v-if="loading" class="source-progress" role="status">正在查询本地媒体…</div><p v-else-if="error" class="error-text" role="alert">{{ error }} <button class="text-button" @click="refresh">重试</button></p><p v-else-if="!items.length" class="source-empty">没有匹配的媒体记录。</p>
       <div v-else class="local-media-grid"><article v-for="item in items" :key="item.id" class="local-media-card"><LocalAttachment :attachment="item"/><div class="local-media-caption"><span>{{ item.sender }}</span><time>{{ formatTime(item.time) }}</time></div></article></div>
