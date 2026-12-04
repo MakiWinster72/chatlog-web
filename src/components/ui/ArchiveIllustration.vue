@@ -1,22 +1,23 @@
 <template>
-  <svg class="hero-art" viewBox="0 0 360 224" fill="none" aria-hidden="true">
-    <circle cx="180" cy="110" r="92" fill="var(--on-accent-soft)" opacity=".09"/>
-    <circle cx="180" cy="110" r="77" stroke="var(--on-accent-soft)" stroke-opacity=".25"/>
-    <path d="M70 50v18m-9-9h18M289 157v22m-11-11h22" stroke="var(--on-accent-soft)" stroke-width="2" stroke-linecap="round"/>
-    <circle cx="294" cy="57" r="4" fill="var(--on-accent-soft)" opacity=".6"/>
-    <circle cx="67" cy="152" r="3" fill="var(--on-accent-soft)" opacity=".6"/>
-    <g transform="rotate(-12 150 95)">
-      <path d="M96 51a16 16 0 0 1 16-16h75a16 16 0 0 1 16 16v36a16 16 0 0 1-16 16h-59l-19 13v-13a16 16 0 0 1-13-16z" fill="var(--surface)"/>
-      <path d="M118 59h63m-63 15h44" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" opacity=".7"/>
+  <svg class="archive-cover-art" viewBox="0 0 720 176" fill="none" aria-hidden="true">
+    <g stroke="var(--cover-ink)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M36 112C149 155 219 23 330 58S507 160 679 71" stroke-dasharray="2 7" opacity=".7"/>
+      <path d="M90 60v14m-7-7h14m503 55v18m-9-9h18M530 44v10m-5-5h10"/>
+      <g transform="rotate(-13 291 86)">
+        <rect x="235" y="34" width="112" height="105" rx="5" fill="var(--cover-lilac)"/>
+        <path d="M252 58h48m-48 10h72m-72 10h56m-56 10h65m-65 10h39" opacity=".6"/>
+        <path d="M242 43h4m-2-2v4"/>
+      </g>
+      <g transform="rotate(12 407 77)">
+        <rect x="361" y="32" width="104" height="101" rx="5" fill="var(--cover-paper)"/>
+        <path d="M375 49h28m-28 8h17"/>
+        <path d="M389 67h54a5 5 0 0 1 5 5v17a5 5 0 0 1-5 5h-37l-11 7v-7h-6a5 5 0 0 1-5-5V72a5 5 0 0 1 5-5Z" fill="var(--cover-gold)"/>
+        <path d="M396 77h39m-39 7h28"/>
+      </g>
+      <path d="M285 97a6 6 0 0 1 6-6h39l12 10h85a6 6 0 0 1 6 6v42a6 6 0 0 1-6 6H291a6 6 0 0 1-6-6Z" fill="var(--cover-gold)"/>
+      <path d="M288 111a7 7 0 0 1 7-5h136a7 7 0 0 1 7 8l-5 35a7 7 0 0 1-7 6H291a7 7 0 0 1-7-8Z" fill="var(--cover-paper)"/>
+      <rect x="338" y="122" width="46" height="17" rx="2" fill="var(--cover-gold)"/>
+      <path d="M346 129h28m-28 4h17M158 39h30m-30 6h18m385 45h27m-27 5h17" opacity=".7"/>
     </g>
-    <g transform="rotate(12 228 99)">
-      <path d="M194 77a14 14 0 0 1 14-14h53a14 14 0 0 1 14 14v24a14 14 0 0 1-12 14v12l-17-12h-38a14 14 0 0 1-14-14z" fill="var(--tertiary-container)"/>
-      <circle cx="218" cy="89" r="3" fill="var(--on-tertiary-container)"/>
-      <circle cx="234" cy="89" r="3" fill="var(--on-tertiary-container)"/>
-      <circle cx="250" cy="89" r="3" fill="var(--on-tertiary-container)"/>
-    </g>
-    <path d="M107 117a14 14 0 0 1 14-14h40l15 13h60a14 14 0 0 1 14 14v49a14 14 0 0 1-14 14H121a14 14 0 0 1-14-14z" fill="var(--on-accent-soft)"/>
-    <path d="M109 137a14 14 0 0 1 14-12h115a14 14 0 0 1 14 16l-6 41a14 14 0 0 1-14 12H119a14 14 0 0 1-14-15z" fill="var(--accent)" stroke="var(--on-accent-soft)" stroke-width="2"/>
-    <path d="M162 151h33a8 8 0 0 1 0 16h-33a8 8 0 0 1 0-16z" fill="var(--on-accent)"/>
   </svg>
 </template>

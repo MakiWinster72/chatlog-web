@@ -3,10 +3,11 @@
     <button class="nav-backdrop" :class="{open:mobileOpen}" aria-label="关闭导航" @click="mobileOpen=false"/>
     <aside class="sidebar" :class="{open:mobileOpen}" :inert="isMobile&&!mobileOpen" aria-label="主导航">
       <button class="btn btn-ghost btn-square mobile-close" aria-label="关闭导航" @click="mobileOpen=false"><UiIcon name="close"/></button>
-      <div class="brand"><BrandMark/><div><div class="brand-text">Chatlog</div><small>聊天档案</small></div></div>
-      <button class="workspace-badge" @click="openSettings"><span class="small-square"><UiIcon name="folder" :size="16"/></span><span>我的聊天档案</span><UiIcon name="down" :size="13"/></button>
+      <button class="workspace-badge" @click="openSettings">
+        <BrandMark/><span><strong>Chatlog</strong><small>聊天档案</small></span><UiIcon name="down" :size="13"/>
+      </button>
       <template v-for="group in navigation" :key="group.label"><div class="nav-label">{{ group.label }}</div><nav class="nav-group"><button v-for="item in group.items" :key="item.path" class="nav-item" :class="{active:route.path===item.path}" :aria-current="route.path===item.path?'page':undefined" @click="go(item.path)"><UiIcon :name="item.icon" :size="17"/><span>{{ item.label }}</span></button></nav></template>
-      <div class="sidebar-footer"><button class="nav-item" @click="openSettings"><UiIcon name="settings" :size="17"/>连接设置</button><div class="profile"><UiAvatar name="我" small/><div><strong>工作空间</strong></div><button class="btn btn-ghost btn-square" :aria-label="theme==='dark'?'切换浅色模式':'切换深色模式'" @click="toggleTheme"><UiIcon :name="theme==='dark'?'sun':'moon'" :size="16"/></button></div></div>
+      <div class="sidebar-footer"><button class="nav-item" @click="openSettings"><UiIcon name="settings" :size="17"/>连接设置</button></div>
     </aside>
     <div class="main-shell" :inert="isMobile&&mobileOpen"><header class="topbar"><button class="btn btn-ghost btn-square mobile-menu-btn" aria-label="打开导航" :aria-expanded="mobileOpen" @click="mobileOpen=true"><UiIcon name="menu"/></button><div class="breadcrumb"><span class="breadcrumb-root">工作空间</span><UiIcon name="chevron" :size="11"/><strong>{{ currentTitle }}</strong></div><div class="topbar-actions"><button class="global-search" aria-label="搜索聊天内容" aria-keyshortcuts="Control+K Meta+K" @click="openSearch"><UiIcon name="search" :size="16"/><span>搜索聊天内容</span><kbd aria-hidden="true">{{ searchShortcut }}</kbd></button><button class="btn btn-ghost connection-state" @click="openSettings"><i class="dot" :class="{offline:connectionLabel!=='已连接' && connectionLabel!=='本地档案' && !demoEnabled}"/>{{ connectionLabel }}</button><button class="btn btn-ghost btn-square" :aria-label="theme==='dark'?'切换浅色模式':'切换深色模式'" @click="toggleTheme"><UiIcon :name="theme==='dark'?'sun':'moon'" :size="17"/></button></div></header>
       <div v-if="demoEnabled" class="demo-banner"><UiIcon name="info" :size="12"/>演示模式 · 使用虚构数据<button @click="exitDemo">退出演示</button></div>
@@ -22,13 +23,12 @@ import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import UiIcon from '@/components/ui/UiIcon.vue'
 import BrandMark from '@/components/ui/BrandMark.vue'
-import UiAvatar from '@/components/ui/UiAvatar.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
 import { workspace, resetWorkspace, loadWorkspace, notify } from '@/lib/workspace'
 import { demoEnabled } from '@/lib/demo'
 import { getApiBase, setApiBase } from '@/api'
 import { isLocal,selectSource } from '@/data-sources/source'
-export default {name:'ArchiveLayout',components:{UiIcon,BrandMark,UiAvatar,UiDialog},setup(){
+export default {name:'ArchiveLayout',components:{UiIcon,BrandMark,UiDialog},setup(){
   const route=useRoute(),router=useRouter(),mobileOpen=ref(false),settingsOpen=ref(false),searchOpen=ref(false),globalKeyword=ref(''),globalInput=ref(null),endpoint=ref(''),settingsError=ref(''),theme=ref('light'),isMobile=ref(window.matchMedia('(max-width:760px)').matches)
   const searchShortcut=/Mac|iPhone|iPad/.test(window.navigator.platform)?'⌘ K':'Ctrl K'
   const navigation=[{label:'工作空间',items:[{path:'/sources',label:'数据来源',icon:'folder'},{path:'/dashboard',label:'总览',icon:'grid'},{path:'/analytics',label:'数据分析',icon:'chart'}]},{label:'我的档案',items:[{path:'/chatlog',label:'聊天记录',icon:'chat'},{path:'/contacts',label:'联系人',icon:'user'},{path:'/chatrooms',label:'群聊',icon:'users'},{path:'/sessions',label:'会话',icon:'inbox'},{path:'/media',label:'媒体库',icon:'image'}]}]
