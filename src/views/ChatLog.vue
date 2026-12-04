@@ -10,7 +10,7 @@
   </details>
   <section aria-labelledby="chat-results-title">
     <div class="conversation-heading"><h2 id="chat-results-title" ref="resultsHeading" tabindex="-1">{{ currentName }}</h2><button class="btn btn-ghost btn-square" aria-label="复制当前对象 ID" :disabled="!talkers.length" @click="copyText(talkers.join(','))"><UiIcon name="copy" :size="15"/></button><button class="btn btn-ghost btn-square" aria-label="刷新当前记录" :disabled="loading||!searched" @click="loadMessages(page)"><UiIcon name="refresh" :size="16"/></button></div>
-    <form class="conversation-search" @submit.prevent="search"><label class="search-field"><UiIcon name="search" :size="16"/><input v-model="keyword" placeholder="搜索消息关键词…" aria-label="消息关键词" type="search"/></label><button class="btn btn-primary" type="submit" :disabled="loading">搜索</button><button class="btn" type="button" @click="openFilters"><UiIcon name="filter" :size="14"/>筛选<span v-if="filterCount" class="count">{{ filterCount }}</span></button></form><div v-if="startDate||endDate||extraKeywords.length" class="result-note">{{ startDate||'不限开始日期' }} — {{ endDate||'不限结束日期' }}<template v-if="extraKeywords.length"> · {{ isLocal?'本地索引':'本页' }}{{ matchMode==='all'?'全部':'任意' }}匹配：{{ extraKeywords.join('、') }}</template><button class="text-button" style="margin-left:10px" @click="resetFilters">清除筛选</button></div><p v-if="!isLocal && extraKeywords.length" class="scope-note">追加关键词仅筛选当前页，不代表全部匹配结果。<template v-if="searched&&!loading&&!error"> 本页匹配 {{ visibleLogs.length }} 条。</template></p><div class="conversation-messages" :aria-busy="loading"><StatePanel v-if="loading" kind="loading"/><StatePanel v-else-if="error" kind="error" title="这段记录暂时无法读取" :description="error" @retry="loadMessages(page)"/><StatePanel v-else-if="!searched" title="选择会话或搜索" description="展开会话列表，或输入关键词搜索。"/><StatePanel v-else-if="!visibleLogs.length" title="没有找到匹配的记录" description="尝试减少筛选条件；如果设置了本页筛选，也可继续翻页。"/><template v-else><template v-for="(message,index) in visibleLogs" :key="`${message.id||message.time}-${index}`"><div v-if="index===0||dateKey(message.time)!==dateKey(visibleLogs[index-1].time)" class="day-divider"><span>{{ dateKey(message.time)||'日期未知' }}</span></div><article class="message-row" :class="{self:message.isSelf}"><UiAvatar :name="message.senderName" small/><div class="message-column"><div class="message-meta"><strong>{{ message.senderName }}</strong><time>{{ formatTime(message.time,true) }}</time></div><div class="message-bubble"><MessageContent :message="message" :content="message.content" :keywords="highlights"/></div></div></article></template></template></div><UiPager v-if="searched&&!error" :page="page" :size="pageSize" :total="total" :has-next="hasNext" :busy="loading" @change="changePage"/>
+    <form class="conversation-search" @submit.prevent="search"><label class="search-field"><UiIcon name="search" :size="16"/><input v-model="keyword" placeholder="搜索消息关键词…" aria-label="消息关键词" type="search"/></label><button class="btn btn-primary" type="submit" :disabled="loading">搜索</button><button class="btn" type="button" @click="openFilters"><UiIcon name="filter" :size="14"/>筛选<span v-if="filterCount" class="count">{{ filterCount }}</span></button></form><div v-if="startDate||endDate||extraKeywords.length" class="result-note">{{ startDate||'不限开始日期' }} — {{ endDate||'不限结束日期' }}<template v-if="extraKeywords.length"> · {{ isLocal?'本地索引':'本页' }}{{ matchMode==='all'?'全部':'任意' }}匹配：{{ extraKeywords.join('、') }}</template><button class="text-button" style="margin-left:10px" @click="resetFilters">清除筛选</button></div><p v-if="!isLocal && extraKeywords.length" class="scope-note">追加关键词仅筛选当前页，不代表全部匹配结果。<template v-if="searched&&!loading&&!error"> 本页匹配 {{ visibleLogs.length }} 条。</template></p><p v-if="pageNotice" class="scope-note" role="status">{{ pageNotice }}</p><div class="conversation-messages" :aria-busy="loading"><StatePanel v-if="loading" kind="loading"/><StatePanel v-else-if="error" kind="error" title="这段记录暂时无法读取" :description="error" @retry="retryMessages"/><StatePanel v-else-if="!searched" title="选择会话或搜索" description="展开会话列表，或输入关键词搜索。"/><StatePanel v-else-if="!visibleLogs.length" title="没有找到匹配的记录" description="尝试减少筛选条件；如果设置了本页筛选，也可继续翻页。"/><template v-else><template v-for="(message,index) in visibleLogs" :key="`${message.id||message.time}-${index}`"><div v-if="index===0||dateKey(message.time)!==dateKey(visibleLogs[index-1].time)" class="day-divider"><span>{{ dateKey(message.time)||'日期未知' }}</span></div><article class="message-row" :class="{self:message.isSelf}"><UiAvatar :name="message.senderName" small/><div class="message-column"><div class="message-meta"><strong>{{ message.senderName }}</strong><time>{{ formatTime(message.time,true) }}</time></div><div class="message-bubble"><MessageContent :message="message" :content="message.content" :keywords="highlights"/></div></div></article></template></template></div><UiPager v-if="searched&&!error" :page="page" :size="pageSize" :total="total" :has-next="hasNext" :busy="loading" jump @change="changePage"/>
   </section>
 </div>
 <UiDialog v-model="filtersOpen" title="筛选聊天记录"><form id="chat-filter-form" class="filter-grid" @submit.prevent="applyFilters"><label class="field"><span>开始日期</span><input v-model="draft.start" type="date" :max="draft.end||undefined"/></label><label class="field"><span>结束日期</span><input v-model="draft.end" type="date" :min="draft.start||undefined"/></label><label class="field field-full"><span>聊天对象 ID（可多个）</span><textarea v-model="draft.talkers" rows="2" placeholder="ID 之间用逗号分隔；留空查询所有对象"/><p>也可以输入后端支持的备注名、昵称或群名称。</p></label><label class="field field-full"><span>{{ isLocal?'本地索引追加关键词':'本页追加关键词筛选' }}</span><input v-model="draft.extra" placeholder="例如：设计, 交互"/><p>{{ isLocal?'对整个已导入索引执行匹配。未解码正文不会被当作有效搜索内容。':'仅对当前加载页执行匹配。全量关键词查询请使用主搜索框。' }}</p></label><label class="field"><span>{{ isLocal?'索引匹配规则':'本页匹配规则' }}</span><select v-model="draft.mode"><option value="all">全部匹配（AND）</option><option value="any">任意匹配（OR）</option></select></label><label class="field"><span>每页加载数量</span><select v-model.number="draft.size"><option v-for="n in [20,50,100,200]" :key="n" :value="n">{{ n }} 条</option></select></label><p v-if="filterError" class="error-text field-full" role="alert">{{ filterError }}</p></form><template #footer><button class="btn" @click="filtersOpen=false">取消</button><button class="btn btn-primary" type="submit" form="chat-filter-form">应用筛选<UiIcon name="arrow" :size="14"/></button></template></UiDialog><UiDialog v-model="exportOpen" title="导出聊天记录">
@@ -38,6 +38,7 @@ import { workspace,loadWorkspace,copyText,notify } from '@/lib/workspace'
 import { demoEnabled,clock } from '@/lib/demo'
 import { dateKey,formatTime,toDate,csvString,download } from '@/lib/data'
 import { exportOptions,exportQuery } from '@/lib/chat-export.mjs'
+import { latestChatPage } from '@/lib/chat-pagination.mjs'
 import UiIcon from '@/components/ui/UiIcon.vue'
 import UiAvatar from '@/components/ui/UiAvatar.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
@@ -49,7 +50,8 @@ export default {name:'ArchiveChatLog',components:{UiIcon,UiAvatar,UiDialog,UiPag
  const route=useRoute(),sessionQuery=ref(''),keyword=ref(''),appliedKeyword=ref(''),talkers=ref([]),startDate=ref(''),endDate=ref(''),extraKeywords=ref([]),matchMode=ref('all'),page=ref(1),pageSize=ref(20),total=ref(null),rawLogs=ref([]),loading=ref(false),searched=ref(false),error=ref(''),filtersOpen=ref(false),exportOpen=ref(false),filterError=ref(''),exportError=ref(''),exporting=ref(false),exportFormat=ref('csv'),exportScope=ref('page'),sessionPicker=ref(null),sessionToggle=ref(null),resultsHeading=ref(null),sessionLimit=ref(12)
  const draft=reactive({start:'',end:'',talkers:'',extra:'',mode:'all',size:20})
  const exportDraft=reactive({start:'',end:'',count:''}),exportProgress=ref(0)
- let sequence=0,alive=true,exportController=null
+ const pageNotice=ref('')
+ let sequence=0,alive=true,exportController=null,requestedPage=null
  const split=value=>String(value||'').split(/[,，\n]/).map(s=>s.trim()).filter(Boolean)
  const shownSessions=computed(()=>workspace.sessions.filter(s=>(s.name+' '+s.id).toLowerCase().includes(sessionQuery.value.toLowerCase())))
  watch(sessionQuery,()=>{sessionLimit.value=12})
@@ -60,9 +62,36 @@ export default {name:'ArchiveChatLog',components:{UiIcon,UiAvatar,UiDialog,UiPag
  const visibleLogs=computed(()=>matchLocal(rawLogs.value).slice().sort((a,b)=>(toDate(a.time)?.getTime()||0)-(toDate(b.time)?.getTime()||0)))
  const highlights=computed(()=>[appliedKeyword.value,...extraKeywords.value].filter(Boolean)),hasNext=computed(()=>rawLogs.value.length>=pageSize.value),filterCount=computed(()=>Number(!!startDate.value||!!endDate.value)+Number(extraKeywords.value.length>0)+Number(talkers.value.length>1))
  const params=()=>({...(isLocal.value?{keywords:extraKeywords.value,match:matchMode.value}:{}),talker:talkers.value.join(','),keyword:appliedKeyword.value,time:startDate.value&&endDate.value?`${startDate.value}~${endDate.value}`:startDate.value||endDate.value||'',limit:pageSize.value})
- const loadMessages=async(target=1)=>{const current=++sequence;page.value=target;loading.value=true;searched.value=true;error.value='';try{const response=await api.getChatLogs({...params(),offset:(target-1)*pageSize.value});if(!alive||current!==sequence)return;rawLogs.value=response.data;total.value=response.total}catch(e){if(alive&&current===sequence){error.value=e.message;rawLogs.value=[];total.value=null}}finally{if(alive&&current===sequence)loading.value=false}}
- const search=()=>{appliedKeyword.value=keyword.value.trim();return loadMessages(1)}
- const chooseSession=session=>{talkers.value=[session.id];appliedKeyword.value=keyword.value.trim();loadMessages(1)}
+ const loadMessages=async(target=null)=>{
+   const current=++sequence, query=params(), size=pageSize.value
+   if(!isLocal.value&&!demoEnabled&&!query.time)query.time='all'
+   const isCurrent=()=>alive&&current===sequence
+   const fetchPage=async(offset,limit)=>{
+     if(!isCurrent())throw new DOMException('查询已替换','AbortError')
+     return api.getChatLogs({...query,offset,limit})
+   }
+   requestedPage=target;loading.value=true;searched.value=true;error.value='';pageNotice.value=''
+   try{
+     const response=target===null?await latestChatPage(fetchPage,size):{ page:target,...await fetchPage((target-1)*size,size) }
+     if(!isCurrent())return false
+     if(target>1&&!response.data.length){
+       pageNotice.value=`第 ${target} 页没有记录，仍显示第 ${page.value} 页。`
+       return true
+     }
+     page.value=response.page
+     rawLogs.value=response.data
+     total.value=response.total??(target===null?null:total.value)
+     if(response.latestUnavailable)pageNotice.value='无法自动定位末页。可按日期缩小范围，或输入页码跳转。'
+     return true
+   }catch(e){
+     if(!isCurrent())return false
+     error.value=e.message;rawLogs.value=[];total.value=null
+     return true
+   }finally{if(isCurrent())loading.value=false}
+ }
+ const retryMessages=()=>loadMessages(requestedPage)
+ const search=()=>{appliedKeyword.value=keyword.value.trim();return loadMessages()}
+ const chooseSession=session=>{talkers.value=[session.id];return search()}
  const selectSession=session=>{
    sessionPicker.value.open=false
    sessionToggle.value?.focus()
@@ -76,7 +105,7 @@ export default {name:'ArchiveChatLog',components:{UiIcon,UiAvatar,UiDialog,UiPag
  }
  const changePage=async target=>{
    resultsHeading.value?.focus({preventScroll:true})
-   await loadMessages(target)
+   if(!await loadMessages(target))return
    await nextTick()
    resultsHeading.value?.scrollIntoView({block:'start'})
  }
@@ -130,7 +159,7 @@ export default {name:'ArchiveChatLog',components:{UiIcon,UiAvatar,UiDialog,UiPag
    finally{exportController=null;exporting.value=false}
  }
  onMounted(async()=>{applyRoute();await loadWorkspace();if(alive&&(demoEnabled||isLocal.value)&&!searched.value&&workspace.sessions.length)chooseSession(workspace.sessions[0])});onUnmounted(()=>{alive=false;sequence++;exportController?.abort()})
- return {isLocal,workspace,sessionQuery,shownSessions,keyword,appliedKeyword,talkers,startDate,endDate,extraKeywords,matchMode,page,pageSize,total,rawLogs,visibleLogs,loading,searched,error,currentName,currentSession,highlights,hasNext,filterCount,filtersOpen,exportOpen,filterError,exportError,exporting,exportFormat,exportScope,exportDraft,exportProgress,openExport,closeExport,sessionPicker,sessionToggle,sessionLimit,resultsHeading,draft,dateKey,formatTime,copyText,selectSession,showMoreSessions,changePage,loadMessages,search,openFilters,applyFilters,resetFilters,exportMessages,reloadWorkspace:()=>loadWorkspace(true)}
+ return {isLocal,workspace,sessionQuery,shownSessions,keyword,appliedKeyword,talkers,startDate,endDate,extraKeywords,matchMode,page,pageSize,total,rawLogs,visibleLogs,loading,searched,error,currentName,currentSession,highlights,hasNext,filterCount,filtersOpen,exportOpen,filterError,exportError,exporting,exportFormat,exportScope,exportDraft,exportProgress,openExport,closeExport,sessionPicker,sessionToggle,sessionLimit,resultsHeading,draft,dateKey,formatTime,copyText,selectSession,showMoreSessions,changePage,loadMessages,retryMessages,pageNotice,search,openFilters,applyFilters,resetFilters,exportMessages,reloadWorkspace:()=>loadWorkspace(true)}
 }}
 </script>
 

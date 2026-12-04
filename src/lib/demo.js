@@ -31,7 +31,7 @@ if(demoEnabled)for(let s=0;s<10;s++){
     }
   }
 }
-demoLogs.sort((a,b)=>toDate(b.time)-toDate(a.time))
+demoLogs.sort((a,b)=>toDate(a.time)-toDate(b.time))
 export async function demoQuery(kind,params={}){
   await new Promise(resolve=>setTimeout(resolve,120))
   if(kind==='contacts')return {data:demoContacts,headers:{}}
