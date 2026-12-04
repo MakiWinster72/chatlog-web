@@ -1,4 +1,19 @@
-<template><section><PageHeading title="聊天记录"><span class="pill"><UiIcon name="shield" :size="12"/>只读浏览</span><button class="btn" :disabled="loading||exporting" @click="openExport"><UiIcon name="download" :size="14"/>导出记录</button></PageHeading><div class="chat-mobile-tabs segment-control"><button :class="{active:mobilePane==='list'}" @click="mobilePane='list'">会话列表</button><button :class="{active:mobilePane==='messages'}" @click="mobilePane='messages'">聊天记录</button></div><div class="chat-workspace"><aside class="chat-sidebar" :class="{'mobile-hidden':mobilePane!=='list'}" aria-label="选择会话"><div class="chat-sidebar-header"><h3>全部会话<span class="count">{{ workspace.sessions.length }}</span></h3><label class="search-field"><UiIcon name="search" :size="15"/><input v-model="sessionQuery" type="search" placeholder="搜索会话" aria-label="筛选左侧会话"/></label></div><div class="chat-side-list"><StatePanel v-if="workspace.loading" kind="loading"/><StatePanel v-else-if="workspace.errors.sessions" kind="error" title="会话读取失败" :description="workspace.errors.sessions" @retry="reloadWorkspace"/><template v-else><button v-for="session in shownSessions" :key="session.id" class="chat-side-item" :class="{selected:talkers.length===1&&talkers[0]===session.id}" :aria-pressed="talkers.length===1&&talkers[0]===session.id" @click="chooseSession(session)"><UiAvatar :name="session.name" :group="session.kind==='room'" small/><div><strong class="truncate">{{ session.name }}</strong><p class="truncate">{{ session.preview||'查看聊天记录' }}</p></div><time>{{ formatTime(session.lastMessageTime,true) }}</time></button></template><p v-if="!workspace.loading&&!shownSessions.length" class="scope-note">没有匹配的会话。也可以在筛选中直接输入对象 ID。</p></div></aside><div class="chat-main" :class="{'mobile-hidden':mobilePane!=='messages'}"><div class="chat-header"><UiAvatar :name="currentName" :group="currentSession?.kind==='room'"/><div class="chat-header-info"><h3 class="truncate">{{ currentName }}</h3><p class="truncate">{{ talkers.length?`${talkers.length} 个聊天对象`:'跨会话搜索' }}</p></div><button class="btn btn-ghost btn-square" aria-label="复制当前对象 ID" :disabled="!talkers.length" @click="copyText(talkers.join(','))"><UiIcon name="copy" :size="15"/></button><button class="btn btn-ghost btn-square" aria-label="刷新当前记录" :disabled="loading||!searched" @click="loadMessages(page)"><UiIcon name="refresh" :size="16"/></button></div><form class="chat-search" @submit.prevent="search"><label class="search-field"><UiIcon name="search" :size="16"/><input v-model="keyword" placeholder="搜索这段对话中的关键词…" aria-label="消息关键词" type="search"/></label><button class="btn btn-primary" type="submit" :disabled="loading">搜索</button><button class="btn" type="button" @click="openFilters"><UiIcon name="filter" :size="14"/>筛选<span v-if="filterCount" class="count">{{ filterCount }}</span></button></form><div v-if="startDate||endDate||extraKeywords.length" class="result-note">{{ startDate||'不限开始日期' }} — {{ endDate||'不限结束日期' }}<template v-if="extraKeywords.length"> · {{ isLocal?'本地索引':'本页' }}{{ matchMode==='all'?'全部':'任意' }}匹配：{{ extraKeywords.join('、') }}</template><button class="text-button" style="margin-left:10px" @click="resetFilters">清除筛选</button></div><div v-if="isLocal && extraKeywords.length" class="result-note">追加关键词筛选覆盖整个已导入索引，支持中文短词与 AND / OR。</div><div v-if="!isLocal && extraKeywords.length" class="result-note">多关键词仅过滤当前后端返回页，不代表全量匹配结果。换页后继续筛选。</div><div ref="messageArea" class="chat-messages"><StatePanel v-if="loading" kind="loading"/><StatePanel v-else-if="error" kind="error" title="这段记录暂时无法读取" :description="error" @retry="loadMessages(page)"/><StatePanel v-else-if="!searched" title="选择会话或搜索" description="选择左侧会话，或者输入一个关键词搜索所有记录。"/><StatePanel v-else-if="!visibleLogs.length" title="没有找到匹配的记录" description="尝试减少筛选条件；如果设置了本页筛选，也可继续翻页。"/><template v-else><template v-for="(message,index) in visibleLogs" :key="`${message.id||message.time}-${index}`"><div v-if="index===0||dateKey(message.time)!==dateKey(visibleLogs[index-1].time)" class="day-divider"><span>{{ dateKey(message.time)||'日期未知' }}</span></div><article class="message-row" :class="{self:message.isSelf}"><UiAvatar :name="message.senderName" small/><div class="message-column"><div class="message-meta"><strong>{{ message.senderName }}</strong><time>{{ formatTime(message.time,true) }}</time></div><div class="message-bubble"><MessageContent :message="message" :content="message.content" :keywords="highlights"/></div></div></article></template></template></div><UiPager v-if="searched&&!error" :page="page" :size="pageSize" :total="total" :has-next="hasNext" :busy="loading" @change="loadMessages($event)"/><div v-if="searched" class="chat-bottom-note"><span>本页展示 {{ visibleLogs.length }} 条</span></div></div></div><UiDialog v-model="filtersOpen" title="筛选聊天记录"><form id="chat-filter-form" class="filter-grid" @submit.prevent="applyFilters"><label class="field"><span>开始日期</span><input v-model="draft.start" type="date" :max="draft.end||undefined"/></label><label class="field"><span>结束日期</span><input v-model="draft.end" type="date" :min="draft.start||undefined"/></label><label class="field field-full"><span>聊天对象 ID（可多个）</span><textarea v-model="draft.talkers" rows="2" placeholder="ID 之间用逗号分隔；留空查询所有对象"/><p>也可以输入后端支持的备注名、昵称或群名称。</p></label><label class="field field-full"><span>{{ isLocal?'本地索引追加关键词':'本页追加关键词筛选' }}</span><input v-model="draft.extra" placeholder="例如：设计, 交互"/><p>{{ isLocal?'对整个已导入索引执行匹配。未解码正文不会被当作有效搜索内容。':'仅对当前加载页执行匹配。全量关键词查询请使用主搜索框。' }}</p></label><label class="field"><span>{{ isLocal?'索引匹配规则':'本页匹配规则' }}</span><select v-model="draft.mode"><option value="all">全部匹配（AND）</option><option value="any">任意匹配（OR）</option></select></label><label class="field"><span>每页加载数量</span><select v-model.number="draft.size"><option v-for="n in [20,50,100,200]" :key="n" :value="n">{{ n }} 条</option></select></label><p v-if="filterError" class="error-text field-full" role="alert">{{ filterError }}</p></form><template #footer><button class="btn" @click="filtersOpen=false">取消</button><button class="btn btn-primary" type="submit" form="chat-filter-form">应用筛选<UiIcon name="arrow" :size="14"/></button></template></UiDialog><UiDialog v-model="exportOpen" title="导出聊天记录">
+<template><section><PageHeading title="聊天记录"><span class="pill"><UiIcon name="shield" :size="12"/>只读浏览</span><button class="btn" :disabled="loading||exporting" @click="openExport"><UiIcon name="download" :size="14"/>导出记录</button></PageHeading>
+<div class="chat-page">
+  <details ref="sessionPicker" class="session-picker">
+    <summary ref="sessionToggle"><UiIcon name="inbox" :size="16"/>选择会话 <span class="count">{{ workspace.sessions.length }}</span></summary>
+    <label class="search-field"><UiIcon name="search" :size="15"/><input v-model="sessionQuery" type="search" placeholder="搜索会话" aria-label="筛选会话"/></label>
+    <div class="session-choices"><StatePanel v-if="workspace.loading" kind="loading"/><StatePanel v-else-if="workspace.errors.sessions" kind="error" title="会话读取失败" :description="workspace.errors.sessions" @retry="reloadWorkspace"/><template v-else><button v-for="session in shownSessions.slice(0,sessionLimit)" :key="session.id" class="chat-side-item" :class="{selected:talkers.length===1&&talkers[0]===session.id}" :aria-pressed="talkers.length===1&&talkers[0]===session.id" @click="selectSession(session)"><UiAvatar :name="session.name" :group="session.kind==='room'" small/><div><strong class="truncate">{{ session.name }}</strong><p class="truncate">{{ session.preview||'查看聊天记录' }}</p></div><time>{{ formatTime(session.lastMessageTime,true) }}</time></button></template>
+      <p v-if="!workspace.loading&&!workspace.errors.sessions&&!shownSessions.length" class="scope-note">没有匹配的会话。也可以在筛选中输入对象 ID。</p>
+    </div>
+    <button v-if="shownSessions.length>sessionLimit" class="btn btn-ghost" @click="showMoreSessions">显示更多会话</button>
+  </details>
+  <section aria-labelledby="chat-results-title">
+    <div class="conversation-heading"><h2 id="chat-results-title" ref="resultsHeading" tabindex="-1">{{ currentName }}</h2><button class="btn btn-ghost btn-square" aria-label="复制当前对象 ID" :disabled="!talkers.length" @click="copyText(talkers.join(','))"><UiIcon name="copy" :size="15"/></button><button class="btn btn-ghost btn-square" aria-label="刷新当前记录" :disabled="loading||!searched" @click="loadMessages(page)"><UiIcon name="refresh" :size="16"/></button></div>
+    <form class="conversation-search" @submit.prevent="search"><label class="search-field"><UiIcon name="search" :size="16"/><input v-model="keyword" placeholder="搜索消息关键词…" aria-label="消息关键词" type="search"/></label><button class="btn btn-primary" type="submit" :disabled="loading">搜索</button><button class="btn" type="button" @click="openFilters"><UiIcon name="filter" :size="14"/>筛选<span v-if="filterCount" class="count">{{ filterCount }}</span></button></form><div v-if="startDate||endDate||extraKeywords.length" class="result-note">{{ startDate||'不限开始日期' }} — {{ endDate||'不限结束日期' }}<template v-if="extraKeywords.length"> · {{ isLocal?'本地索引':'本页' }}{{ matchMode==='all'?'全部':'任意' }}匹配：{{ extraKeywords.join('、') }}</template><button class="text-button" style="margin-left:10px" @click="resetFilters">清除筛选</button></div><p v-if="!isLocal && extraKeywords.length" class="scope-note">追加关键词仅筛选当前页，不代表全部匹配结果。<template v-if="searched&&!loading&&!error"> 本页匹配 {{ visibleLogs.length }} 条。</template></p><div class="conversation-messages" :aria-busy="loading"><StatePanel v-if="loading" kind="loading"/><StatePanel v-else-if="error" kind="error" title="这段记录暂时无法读取" :description="error" @retry="loadMessages(page)"/><StatePanel v-else-if="!searched" title="选择会话或搜索" description="展开会话列表，或输入关键词搜索。"/><StatePanel v-else-if="!visibleLogs.length" title="没有找到匹配的记录" description="尝试减少筛选条件；如果设置了本页筛选，也可继续翻页。"/><template v-else><template v-for="(message,index) in visibleLogs" :key="`${message.id||message.time}-${index}`"><div v-if="index===0||dateKey(message.time)!==dateKey(visibleLogs[index-1].time)" class="day-divider"><span>{{ dateKey(message.time)||'日期未知' }}</span></div><article class="message-row" :class="{self:message.isSelf}"><UiAvatar :name="message.senderName" small/><div class="message-column"><div class="message-meta"><strong>{{ message.senderName }}</strong><time>{{ formatTime(message.time,true) }}</time></div><div class="message-bubble"><MessageContent :message="message" :content="message.content" :keywords="highlights"/></div></div></article></template></template></div><UiPager v-if="searched&&!error" :page="page" :size="pageSize" :total="total" :has-next="hasNext" :busy="loading" @change="changePage"/>
+  </section>
+</div>
+<UiDialog v-model="filtersOpen" title="筛选聊天记录"><form id="chat-filter-form" class="filter-grid" @submit.prevent="applyFilters"><label class="field"><span>开始日期</span><input v-model="draft.start" type="date" :max="draft.end||undefined"/></label><label class="field"><span>结束日期</span><input v-model="draft.end" type="date" :min="draft.start||undefined"/></label><label class="field field-full"><span>聊天对象 ID（可多个）</span><textarea v-model="draft.talkers" rows="2" placeholder="ID 之间用逗号分隔；留空查询所有对象"/><p>也可以输入后端支持的备注名、昵称或群名称。</p></label><label class="field field-full"><span>{{ isLocal?'本地索引追加关键词':'本页追加关键词筛选' }}</span><input v-model="draft.extra" placeholder="例如：设计, 交互"/><p>{{ isLocal?'对整个已导入索引执行匹配。未解码正文不会被当作有效搜索内容。':'仅对当前加载页执行匹配。全量关键词查询请使用主搜索框。' }}</p></label><label class="field"><span>{{ isLocal?'索引匹配规则':'本页匹配规则' }}</span><select v-model="draft.mode"><option value="all">全部匹配（AND）</option><option value="any">任意匹配（OR）</option></select></label><label class="field"><span>每页加载数量</span><select v-model.number="draft.size"><option v-for="n in [20,50,100,200]" :key="n" :value="n">{{ n }} 条</option></select></label><p v-if="filterError" class="error-text field-full" role="alert">{{ filterError }}</p></form><template #footer><button class="btn" @click="filtersOpen=false">取消</button><button class="btn btn-primary" type="submit" form="chat-filter-form">应用筛选<UiIcon name="arrow" :size="14"/></button></template></UiDialog><UiDialog v-model="exportOpen" title="导出聊天记录">
   <form id="chat-export-form" class="filter-grid" @submit.prevent="exportMessages">
     <label class="field"><span>导出格式</span><select v-model="exportFormat" :disabled="exporting"><option value="csv">CSV 表格</option><option value="json">JSON 数据</option><option value="text">纯文本</option></select></label>
     <label class="field"><span>导出范围</span><select v-model="exportScope" :disabled="exporting"><option value="page" :disabled="!visibleLogs.length">当前可见页</option><option value="query">按查询导出</option></select></label>
@@ -31,12 +46,13 @@ import PageHeading from '@/components/ui/PageHeading.vue'
 import StatePanel from '@/components/ui/StatePanel.vue'
 import MessageContent from '@/components/MessageContent.vue'
 export default {name:'ArchiveChatLog',components:{UiIcon,UiAvatar,UiDialog,UiPager,PageHeading,StatePanel,MessageContent},setup(){
- const route=useRoute(),sessionQuery=ref(''),keyword=ref(''),appliedKeyword=ref(''),talkers=ref([]),startDate=ref(''),endDate=ref(''),extraKeywords=ref([]),matchMode=ref('all'),page=ref(1),pageSize=ref(20),total=ref(null),rawLogs=ref([]),loading=ref(false),searched=ref(false),error=ref(''),filtersOpen=ref(false),exportOpen=ref(false),filterError=ref(''),exportError=ref(''),exporting=ref(false),exportFormat=ref('csv'),exportScope=ref('page'),mobilePane=ref('list'),messageArea=ref(null)
+ const route=useRoute(),sessionQuery=ref(''),keyword=ref(''),appliedKeyword=ref(''),talkers=ref([]),startDate=ref(''),endDate=ref(''),extraKeywords=ref([]),matchMode=ref('all'),page=ref(1),pageSize=ref(20),total=ref(null),rawLogs=ref([]),loading=ref(false),searched=ref(false),error=ref(''),filtersOpen=ref(false),exportOpen=ref(false),filterError=ref(''),exportError=ref(''),exporting=ref(false),exportFormat=ref('csv'),exportScope=ref('page'),sessionPicker=ref(null),sessionToggle=ref(null),resultsHeading=ref(null),sessionLimit=ref(12)
  const draft=reactive({start:'',end:'',talkers:'',extra:'',mode:'all',size:20})
  const exportDraft=reactive({start:'',end:'',count:''}),exportProgress=ref(0)
  let sequence=0,alive=true,exportController=null
  const split=value=>String(value||'').split(/[,，\n]/).map(s=>s.trim()).filter(Boolean)
  const shownSessions=computed(()=>workspace.sessions.filter(s=>(s.name+' '+s.id).toLowerCase().includes(sessionQuery.value.toLowerCase())))
+ watch(sessionQuery,()=>{sessionLimit.value=12})
  const currentSession=computed(()=>talkers.value.length===1?workspace.sessions.find(s=>s.id===talkers.value[0]||s.name===talkers.value[0]):null)
  const currentName=computed(()=>currentSession.value?.name||(talkers.value.length===1?talkers.value[0]:talkers.value.length?`${talkers.value.length} 个聊天对象`:'全部聊天记录'))
  const matchKeywords=(logs,words,mode)=>words.length?logs.filter(log=>words[mode==='all'?'every':'some'](word=>log.content.toLowerCase().includes(word))):logs
@@ -44,9 +60,26 @@ export default {name:'ArchiveChatLog',components:{UiIcon,UiAvatar,UiDialog,UiPag
  const visibleLogs=computed(()=>matchLocal(rawLogs.value).slice().sort((a,b)=>(toDate(a.time)?.getTime()||0)-(toDate(b.time)?.getTime()||0)))
  const highlights=computed(()=>[appliedKeyword.value,...extraKeywords.value].filter(Boolean)),hasNext=computed(()=>rawLogs.value.length>=pageSize.value),filterCount=computed(()=>Number(!!startDate.value||!!endDate.value)+Number(extraKeywords.value.length>0)+Number(talkers.value.length>1))
  const params=()=>({...(isLocal.value?{keywords:extraKeywords.value,match:matchMode.value}:{}),talker:talkers.value.join(','),keyword:appliedKeyword.value,time:startDate.value&&endDate.value?`${startDate.value}~${endDate.value}`:startDate.value||endDate.value||'',limit:pageSize.value})
- const loadMessages=async(target=1)=>{const current=++sequence;page.value=target;loading.value=true;searched.value=true;error.value='';mobilePane.value='messages';try{const response=await api.getChatLogs({...params(),offset:(target-1)*pageSize.value});if(!alive||current!==sequence)return;rawLogs.value=response.data;total.value=response.total;await nextTick();if(messageArea.value)messageArea.value.scrollTop=0}catch(e){if(alive&&current===sequence){error.value=e.message;rawLogs.value=[];total.value=null}}finally{if(alive&&current===sequence)loading.value=false}}
+ const loadMessages=async(target=1)=>{const current=++sequence;page.value=target;loading.value=true;searched.value=true;error.value='';try{const response=await api.getChatLogs({...params(),offset:(target-1)*pageSize.value});if(!alive||current!==sequence)return;rawLogs.value=response.data;total.value=response.total}catch(e){if(alive&&current===sequence){error.value=e.message;rawLogs.value=[];total.value=null}}finally{if(alive&&current===sequence)loading.value=false}}
  const search=()=>{appliedKeyword.value=keyword.value.trim();return loadMessages(1)}
  const chooseSession=session=>{talkers.value=[session.id];appliedKeyword.value=keyword.value.trim();loadMessages(1)}
+ const selectSession=session=>{
+   sessionPicker.value.open=false
+   sessionToggle.value?.focus()
+   chooseSession(session)
+ }
+ const showMoreSessions=async()=>{
+   const previousLimit=sessionLimit.value
+   sessionLimit.value+=12
+   await nextTick()
+   sessionPicker.value?.querySelectorAll('.chat-side-item')[previousLimit]?.focus()
+ }
+ const changePage=async target=>{
+   resultsHeading.value?.focus({preventScroll:true})
+   await loadMessages(target)
+   await nextTick()
+   resultsHeading.value?.scrollIntoView({block:'start'})
+ }
  const openFilters=()=>{Object.assign(draft,{start:startDate.value,end:endDate.value,talkers:talkers.value.join(', '),extra:extraKeywords.value.join(', '),mode:matchMode.value,size:pageSize.value});filterError.value='';filtersOpen.value=true}
  const applyFilters=()=>{if((draft.start&&!draft.end)||(!draft.start&&draft.end)){filterError.value='请同时填写开始和结束日期，或者全部留空。';return}if(draft.start&&draft.end&&draft.start>draft.end){filterError.value='开始日期不能晚于结束日期。';return}startDate.value=draft.start;endDate.value=draft.end;talkers.value=split(draft.talkers);extraKeywords.value=split(draft.extra);matchMode.value=draft.mode;pageSize.value=draft.size;filtersOpen.value=false;search()}
  const resetFilters=()=>{startDate.value='';endDate.value='';extraKeywords.value=[];search()}
@@ -97,6 +130,77 @@ export default {name:'ArchiveChatLog',components:{UiIcon,UiAvatar,UiDialog,UiPag
    finally{exportController=null;exporting.value=false}
  }
  onMounted(async()=>{applyRoute();await loadWorkspace();if(alive&&(demoEnabled||isLocal.value)&&!searched.value&&workspace.sessions.length)chooseSession(workspace.sessions[0])});onUnmounted(()=>{alive=false;sequence++;exportController?.abort()})
- return {isLocal,workspace,sessionQuery,shownSessions,keyword,appliedKeyword,talkers,startDate,endDate,extraKeywords,matchMode,page,pageSize,total,rawLogs,visibleLogs,loading,searched,error,currentName,currentSession,highlights,hasNext,filterCount,filtersOpen,exportOpen,filterError,exportError,exporting,exportFormat,exportScope,exportDraft,exportProgress,openExport,closeExport,mobilePane,messageArea,draft,dateKey,formatTime,copyText,chooseSession,loadMessages,search,openFilters,applyFilters,resetFilters,exportMessages,reloadWorkspace:()=>loadWorkspace(true)}
+ return {isLocal,workspace,sessionQuery,shownSessions,keyword,appliedKeyword,talkers,startDate,endDate,extraKeywords,matchMode,page,pageSize,total,rawLogs,visibleLogs,loading,searched,error,currentName,currentSession,highlights,hasNext,filterCount,filtersOpen,exportOpen,filterError,exportError,exporting,exportFormat,exportScope,exportDraft,exportProgress,openExport,closeExport,sessionPicker,sessionToggle,sessionLimit,resultsHeading,draft,dateKey,formatTime,copyText,selectSession,showMoreSessions,changePage,loadMessages,search,openFilters,applyFilters,resetFilters,exportMessages,reloadWorkspace:()=>loadWorkspace(true)}
 }}
 </script>
+
+<style scoped>
+.chat-page { min-width: 0; }
+.session-picker { margin-bottom: 18px; border-bottom: 1px solid var(--line); }
+.session-picker summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 40px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.session-picker summary::-webkit-details-marker { display: none; }
+.session-picker summary::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-inline: 4px;
+  border-block-end: 1px solid currentColor;
+  border-inline-end: 1px solid currentColor;
+  transform: rotate(45deg);
+}
+.session-picker[open] summary::after { transform: rotate(225deg); }
+.session-picker summary:hover { background: var(--soft); }
+.session-picker[open] { padding-bottom: 10px; }
+.session-picker > .search-field { margin: 6px 0 10px; }
+.session-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 4px 8px;
+}
+.session-choices .chat-side-item { margin: 0; padding-block: 8px; }
+.session-choices .chat-side-item:not(.selected):hover { background: var(--soft); }
+.session-choices .scope-note { grid-column: 1 / -1; padding-block: 8px; }
+.conversation-heading { display: flex; align-items: center; gap: 4px; }
+.conversation-heading h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(18px, 2vw, 25px);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  scroll-margin-block-start: 16px;
+}
+.conversation-heading h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.conversation-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0;
+}
+.conversation-search .search-field { min-width: min(100%, 8rem); max-width: none; }
+.conversation-search button { flex: none; }
+.chat-page .result-note { padding-inline: 0; }
+.conversation-messages { padding-block: 5px 0; }
+.conversation-messages .state-panel { min-height: 170px; }
+.conversation-messages .message-row { margin: 0 0 14px; max-width: 100%; flex-direction: row; }
+.conversation-messages .message-meta { flex-direction: row; }
+.conversation-messages .message-column { text-align: start; flex: 1; }
+.conversation-messages .message-bubble { max-inline-size: min(100%, 76ch); }
+.chat-page .ui-pager { padding-inline: 0; }
+@media (max-width: 480px) {
+  .conversation-search .search-field { padding-inline: 7px; }
+  .conversation-search .btn { padding-inline: 8px; }
+}
+</style>
