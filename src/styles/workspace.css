@@ -1,5 +1,7 @@
 /* Shared workspace roles: neutral paper, restrained indigo and quiet separators. */
 :root {
+  /* Keep the page width fixed while a conversation is loading or empty. */
+  scrollbar-gutter: stable;
   color-scheme: light;
   --bg: #fdfcfa;
   --surface: var(--bg);
