@@ -1,31 +1,37 @@
 /* Shared workspace roles: neutral paper, restrained indigo and quiet separators. */
 :root {
   color-scheme: light;
-  --bg: #fffefa;
-  --surface: #fffefa;
-  --sidebar: #f6f5f1;
-  --soft: #f0eee9;
-  --surface-subtle: #f8f7f4;
-  --ink: #2d2b28;
-  --muted: #66625a;
-  --subtle: #716a60;
-  --line: #e5e1d9;
-  --outline: #90887c;
-  --accent: #50447f;
-  --accent-strong: #3d3365;
-  --on-accent: #fff;
-  --accent-soft: #ebe6f6;
-  --on-accent-soft: #483965;
-  --cover-bg: #efebe1;
-  --cover-grid: #ded8cb;
-  --cover-ink: #65574c;
-  --cover-paper: #fdfaf2;
-  --cover-gold: #e9d2a6;
-  --cover-lilac: #ded4ed;
-  --purple: #8665a5;
-  --orange: #986024;
-  --blue: #406d91;
-  --red: #a43a36;
+  --bg: #fdfcfa;
+  --surface: var(--bg);
+  --sidebar: #f4f1ed;
+  --soft: #ede9e4;
+  --surface-subtle: #f8f5f1;
+  --ink: #292631;
+  --muted: #625d65;
+  --subtle: #6f6874;
+  --line: #e3ddd8;
+  --outline: #8a818b;
+  --accent: #58457f;
+  --accent-strong: #443364;
+  --on-accent: #ffffff;
+  --accent-soft: #eee8f5;
+  --on-accent-soft: #4e3a70;
+  --cover-bg: #eee8df;
+  --cover-grid: #e1d8ce;
+  --cover-ink: #675969;
+  --cover-paper: #fcf8f2;
+  --cover-gold: #e6cea9;
+  --cover-lilac: #ddd2ef;
+  --positive: #3f6654;
+  --positive-soft: #e6eee7;
+  --orange: #825422;
+  --warning-soft: #f4ead9;
+  --blue: #43647d;
+  --info-soft: #e6edf2;
+  --red: #953f50;
+  --danger-soft: #f5e6e9;
+  --chart-image: #815e9b;
+  --chart-video: #9c6a37;
   --shadow: 0 1px 2px rgb(43 34 20 / 6%);
   --dialog-shadow: 0 16px 54px rgb(32 26 18 / 22%);
   --scrim: rgb(34 28 22 / 43%);
@@ -36,31 +42,36 @@
 
 [data-theme=dark] {
   color-scheme: dark;
-  --bg: #20201f;
-  --surface: #20201f;
-  --sidebar: #262523;
-  --soft: #32302c;
-  --surface-subtle: #272624;
-  --ink: #efede7;
-  --muted: #c4beb2;
-  --subtle: #b3ab9d;
-  --line: #41403a;
-  --outline: #8b8377;
-  --accent: #c6b6f1;
-  --accent-strong: #dbcff9;
-  --on-accent: #2a2045;
-  --accent-soft: #38304c;
-  --on-accent-soft: #e6dafa;
-  --cover-bg: #302c27;
-  --cover-grid: #3e372f;
-  --cover-ink: #e1d3c0;
-  --cover-paper: #50453b;
-  --cover-gold: #6b5338;
-  --cover-lilac: #50445f;
-  --purple: #baa0de;
-  --orange: #e0aa6e;
-  --blue: #96c0de;
-  --red: #ffa49f;
+  --bg: #222023;
+  --sidebar: #292629;
+  --soft: #373139;
+  --surface-subtle: #2a272b;
+  --ink: #f1edf2;
+  --muted: #c5bec7;
+  --subtle: #b1a7b5;
+  --line: #443e46;
+  --outline: #958995;
+  --accent: #cebbed;
+  --accent-strong: #e2d2f8;
+  --on-accent: #2d2144;
+  --accent-soft: #41354f;
+  --on-accent-soft: #e8dcf4;
+  --cover-bg: #342e30;
+  --cover-grid: #41383a;
+  --cover-ink: #e0d2da;
+  --cover-paper: #514349;
+  --cover-gold: #67533c;
+  --cover-lilac: #544665;
+  --positive: #aed0b9;
+  --positive-soft: #2e3d36;
+  --orange: #e7bc85;
+  --warning-soft: #44362a;
+  --blue: #a5c7df;
+  --info-soft: #2b3946;
+  --red: #f0adba;
+  --danger-soft: #493139;
+  --chart-image: #b992cd;
+  --chart-video: #dba774;
   --shadow: none;
   --dialog-shadow: 0 16px 54px rgb(0 0 0 / 55%);
   --scrim: rgb(0 0 0 / 64%);
@@ -132,8 +143,9 @@ body { line-height: 1.55; }
 .global-search:hover { background: var(--soft); }
 .global-search kbd { margin-inline-start: auto; }
 .topbar .connection-state { color: var(--muted); white-space: nowrap; }
-.connection-state .dot { background: var(--accent); }
+.connection-state .dot { background: var(--positive); }
 .connection-state .dot.offline { background: var(--orange); }
+.demo-banner .ui-icon { color: currentColor; }
 .demo-banner { background: var(--accent-soft); color: var(--on-accent-soft); }
 .demo-banner > button { min-height: 32px; }
 
@@ -210,7 +222,7 @@ input, select, textarea, .search-field { border-radius: 6px; }
 .chat-side-item { border-radius: 6px; }
 .message-bubble, .self .message-bubble { border-radius: 8px; font-size: 14px; }
 .self .message-bubble { background: var(--accent-soft); color: var(--on-accent-soft); }
-mark, .message-rich mark { color: var(--ink); background: var(--cover-gold); }
+mark, .message-rich mark { color: var(--orange); background: var(--warning-soft); }
 .ui-dialog { border-radius: 12px; background: var(--surface); box-shadow: var(--dialog-shadow); }
 .ui-dialog::backdrop, .nav-backdrop.open { background: var(--scrim); backdrop-filter: none; }
 .dialog-header h2 { font-size: 22px; }
