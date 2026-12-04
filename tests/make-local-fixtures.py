@@ -24,10 +24,11 @@ def build(root: Path):
         db.execute('CREATE TABLE Name2Id(user_name TEXT)')
         ids = ['wxid_alice','wxid_self','demo@chatroom'] if shard == 0 else ['demo@chatroom','wxid_alice','wxid_self']
         db.executemany('INSERT INTO Name2Id VALUES (?)', [(name,) for name in ids])
-        db.execute('CREATE TABLE SendInfo(chat_name_id INTEGER,msg_local_id INTEGER)')
+        if shard == 0:
+            db.execute('CREATE TABLE SendInfo(chat_name_id INTEGER,msg_local_id INTEGER)')
         for talker in ['wxid_alice','demo@chatroom']:
             table = 'Msg_' + hashlib.md5(talker.encode()).hexdigest()
-            db.execute(f'CREATE TABLE "{table}"(local_id INTEGER,server_id INTEGER,sort_seq INTEGER,real_sender_id INTEGER,create_time INTEGER,local_type INTEGER,message_content BLOB,compress_content BLOB,WCDB_CT_message_content INTEGER,WCDB_CT_compress_content INTEGER)')
+            db.execute(f'CREATE TABLE "{table}"(local_id INTEGER,server_id INTEGER,sort_seq INTEGER,real_sender_id INTEGER,create_time INTEGER,local_type INTEGER,message_content BLOB,compress_content BLOB,WCDB_CT_message_content INTEGER,WCDB_CT_compress_content INTEGER,status INTEGER)')
             n = 26 if talker == 'wxid_alice' else 4
             for i in range(n):
                 sender = 'wxid_self' if i % 3 == 0 else 'wxid_alice'
@@ -50,8 +51,9 @@ def build(root: Path):
                     text = '<script>window.__unsafe = true</script> 普通文本不执行'
                 if i == 25:
                     text = f'跨页专用关键词 春风 第 {shard} 个分片'
-                db.execute(f'INSERT INTO "{table}" VALUES (?,?,?,?,?,?,?,?,?,?)', (i+1,9007199254740993+i,1000+i,ids.index(sender)+1,1780230000+shard*10000+i,local_type,text,None,marker,None))
-                if sender == 'wxid_self':
+                status = (2 if sender == 'wxid_self' else 4) if shard == 1 else None
+                db.execute(f'INSERT INTO "{table}" VALUES (?,?,?,?,?,?,?,?,?,?,?)', (i+1,9007199254740993+i,1000+i,ids.index(sender)+1,1780230000+shard*10000+i,local_type,text,None,marker,None,status))
+                if shard == 0 and sender == 'wxid_self':
                     db.execute('INSERT INTO SendInfo VALUES (?,?)',(ids.index(talker)+1,i+1))
                 count += 1
         db.commit(); db.close()

@@ -24,7 +24,8 @@
       <p class="muted">可读消息范围：{{ localState.report?.firstMessageAt || '未知' }} ～ {{ localState.report?.lastMessageAt || '未知' }}。统计默认截止到档案中最新消息日期。</p>
       <p v-if="localState.report?.partial" class="notice">部分内容或数据库未能解析。现有记录已保留；缺失发送者、群主、成员数量不做猜测。</p>
       <details><summary>数据库与解析详情</summary><div class="source-report-files"><div v-for="file in localState.report?.files || []" :key="file.path"><strong>{{ file.path }}</strong><span>{{ file.state }} · {{ file.roles.join(' / ') }}</span><small v-if="file.reason">{{ file.reason }}</small></div></div><p>无法映射的消息表：{{ localState.report?.unmappedTables }}；跳过的表：{{ localState.report?.skippedTables.length }}；忽略的非数据库文件：{{ localState.report?.ignoredCount }}。详情见下载报告。</p></details>
-      <div class="source-form-grid"><label class="field"><span>更新我的微信 ID</span><input v-model="selfId" maxlength="512" placeholder="留空使用可验证的发送状态"/></label><button class="btn" :disabled="busy" @click="saveIdentity">保存身份</button></div>
+      <div class="source-form-grid"><label class="field"><span>更新我的微信 ID</span><input v-model="selfId" maxlength="512" aria-describedby="local-self-help"/></label><button class="btn" :disabled="busy" @click="saveIdentity">保存身份</button></div>
+      <p id="local-self-help" class="muted">如果自己的消息没有靠右，填写数据库中的账号 ID（不是昵称）并保存，无需重新导入。</p>
       <h3>可选：关联已经准备好的附件</h3><p>按唯一文件名或 32 位摘要文件名匹配；重名或缺失时可在消息中手动选择。不会解密 .dat，不会转换 SILK，不会自动访问远程资源。</p><label class="btn file-pick">选择附件目录<input type="file" webkitdirectory multiple :disabled="busy" aria-label="选择附件目录" @change="pickAttachments"/></label><p class="muted">附件副本保存在本机浏览器；一次最多 200 个 / 512 MiB，单文件不超过 128 MiB。</p>
       <div class="source-danger"><label class="source-consent"><input v-model="confirmClear" type="checkbox"/>确认清除当前浏览器中的档案索引和关联附件（不删除原文件）。</label><button class="btn" :disabled="busy || !confirmClear" @click="clearLocal">清除本地档案</button></div>
     </section>

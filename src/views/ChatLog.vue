@@ -9,10 +9,19 @@
     </div>
   </aside>
   <section class="chat-results" aria-labelledby="chat-results-title">
-    <div class="conversation-heading"><h2 id="chat-results-title" ref="resultsHeading" tabindex="-1">{{ currentName }}</h2><button class="btn btn-ghost btn-square" aria-label="复制当前对象 ID" :disabled="!talkers.length" @click="copyText(talkers.join(','))"><UiIcon name="copy" :size="15"/></button><button class="btn btn-ghost btn-square" aria-label="刷新当前记录" :disabled="loading||!searched" @click="loadMessages(page)"><UiIcon name="refresh" :size="16"/></button></div>
+    <div class="conversation-heading"><h2 id="chat-results-title" ref="resultsHeading" tabindex="-1">{{ currentName }}</h2><button class="btn btn-ghost btn-square" aria-label="复制当前对象 ID" :disabled="!talkers.length" @click="copyText(talkers.join(','))"><UiIcon name="copy" :size="15"/></button><button class="btn btn-ghost btn-square" aria-label="刷新当前记录" :disabled="loading||!searched" @click="loadMessages(page)"><UiIcon name="refresh" :size="16"/></button><button v-if="isLocal && visibleLogs.length" class="btn btn-ghost" :disabled="loading" @click="openIdentity">{{ localState.selfId ? '更改本人' : '设置自己' }}</button></div>
     <form class="conversation-search" @submit.prevent="search"><label class="search-field"><UiIcon name="search" :size="16"/><input v-model="keyword" placeholder="搜索消息关键词…" aria-label="消息关键词" type="search"/></label><button class="btn btn-primary" type="submit" :disabled="loading">搜索</button><button class="btn" type="button" @click="openFilters"><UiIcon name="filter" :size="14"/>筛选<span v-if="filterCount" class="count">{{ filterCount }}</span></button></form><div v-if="startDate||endDate||extraKeywords.length" class="result-note">{{ startDate||'不限开始日期' }} — {{ endDate||'不限结束日期' }}<template v-if="extraKeywords.length"> · {{ isLocal?'本地索引':'本页' }}{{ matchMode==='all'?'全部':'任意' }}匹配：{{ extraKeywords.join('、') }}</template><button class="text-button" style="margin-left:10px" @click="resetFilters">清除筛选</button></div><p v-if="!isLocal && extraKeywords.length" class="scope-note">追加关键词仅筛选当前页，不代表全部匹配结果。<template v-if="searched&&!loading&&!error"> 本页匹配 {{ visibleLogs.length }} 条。</template></p><p v-if="pageNotice" class="scope-note" role="status">{{ pageNotice }}</p><div class="conversation-messages" :aria-busy="loading"><StatePanel v-if="loading" kind="loading"/><StatePanel v-else-if="error" kind="error" title="这段记录暂时无法读取" :description="error" @retry="retryMessages"/><StatePanel v-else-if="!searched" title="选择会话或搜索" description="从会话列表打开聊天，或输入关键词搜索。"/><StatePanel v-else-if="!visibleLogs.length" title="没有找到匹配的记录" description="尝试减少筛选条件；如果设置了本页筛选，也可继续翻页。"/><template v-else><template v-for="(message,index) in visibleLogs" :key="`${message.id||message.time}-${index}`"><div v-if="index===0||dateKey(message.time)!==dateKey(visibleLogs[index-1].time)" class="day-divider"><span>{{ dateKey(message.time)||'日期未知' }}</span></div><article class="message-row" :class="{self:message.isSelf}"><UiAvatar :name="message.senderName" small/><div class="message-column"><div class="message-meta"><strong>{{ message.senderName }}</strong><time>{{ formatTime(message.time,true) }}</time></div><div class="message-bubble"><MessageContent :message="message" :content="message.content" :keywords="highlights"/></div></div></article></template></template></div><UiPager v-if="searched&&!error" :page="page" :size="pageSize" :total="total" :has-next="hasNext" :busy="loading" jump @change="changePage"/>
   </section>
 </div>
+<UiDialog v-model="identityOpen" title="设置自己的账号">
+  <form id="chat-identity-form" @submit.prevent="saveIdentity">
+    <p id="chat-identity-help" class="scope-note">从当前页的发送者中选出自己。保存后，此档案中该账号的消息会显示在右边，无需重新导入。</p>
+    <label v-if="identityChoices.length" class="field"><span>哪个是你？</span><select v-model="identityChoice" required :disabled="identitySaving" aria-describedby="chat-identity-help"><option disabled value="">选择发送者</option><option v-for="sender in identityChoices" :key="sender.id" :value="sender.id">{{ sender.name }} · {{ sender.id }}</option></select></label>
+    <p v-else class="scope-note">这页没有可用的发送者账号。试试打开一段你发过消息的会话，或翻到有你发言的一页。</p>
+    <p v-if="identityError" class="error-text" role="alert">{{ identityError }}</p>
+  </form>
+  <template #footer><button class="btn" @click="identityOpen=false">关闭</button><button class="btn btn-primary" type="submit" form="chat-identity-form" :disabled="!identityChoice || identitySaving">保存并靠右显示</button></template>
+</UiDialog>
 <UiDialog v-model="filtersOpen" title="筛选聊天记录"><form id="chat-filter-form" class="filter-grid" @submit.prevent="applyFilters"><label class="field"><span>开始日期</span><input v-model="draft.start" type="date" :max="draft.end||undefined"/></label><label class="field"><span>结束日期</span><input v-model="draft.end" type="date" :min="draft.start||undefined"/></label><label class="field field-full"><span>聊天对象 ID（可多个）</span><textarea v-model="draft.talkers" rows="2" placeholder="ID 之间用逗号分隔；留空查询所有对象"/><p>也可以输入后端支持的备注名、昵称或群名称。</p></label><label class="field field-full"><span>{{ isLocal?'本地索引追加关键词':'本页追加关键词筛选' }}</span><input v-model="draft.extra" placeholder="例如：设计, 交互"/><p>{{ isLocal?'对整个已导入索引执行匹配。未解码正文不会被当作有效搜索内容。':'仅对当前加载页执行匹配。全量关键词查询请使用主搜索框。' }}</p></label><label class="field"><span>{{ isLocal?'索引匹配规则':'本页匹配规则' }}</span><select v-model="draft.mode"><option value="all">全部匹配（AND）</option><option value="any">任意匹配（OR）</option></select></label><label class="field"><span>每页加载数量</span><select v-model.number="draft.size"><option v-for="n in [20,50,100,200]" :key="n" :value="n">{{ n }} 条</option></select></label><p v-if="filterError" class="error-text field-full" role="alert">{{ filterError }}</p></form><template #footer><button class="btn" @click="filtersOpen=false">取消</button><button class="btn btn-primary" type="submit" form="chat-filter-form">应用筛选<UiIcon name="arrow" :size="14"/></button></template></UiDialog><UiDialog v-model="exportOpen" title="导出聊天记录">
   <form id="chat-export-form" class="filter-grid" @submit.prevent="exportMessages">
     <label class="field"><span>导出格式</span><select v-model="exportFormat" :disabled="exporting"><option value="csv">CSV 表格</option><option value="json">JSON 数据</option><option value="text">纯文本</option></select></label>
@@ -34,6 +43,7 @@ import { ref,reactive,computed,watch,onMounted,onUnmounted,nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import api from '@/api'
 import { isLocal } from '@/data-sources/source'
+import { localRequest,localState } from '@/data-sources/local-client'
 import { workspace,loadWorkspace,copyText,notify } from '@/lib/workspace'
 import { demoEnabled,clock } from '@/lib/demo'
 import { dateKey,formatTime,toDate,csvString,download } from '@/lib/data'
@@ -51,6 +61,7 @@ export default {name:'ArchiveChatLog',components:{UiIcon,UiAvatar,UiDialog,UiPag
  const draft=reactive({start:'',end:'',talkers:'',extra:'',mode:'all',size:20})
  const exportDraft=reactive({start:'',end:'',count:''}),exportProgress=ref(0)
  const pageNotice=ref('')
+ const identityOpen=ref(false),identityChoice=ref(''),identityError=ref(''),identitySaving=ref(false)
  let sequence=0,alive=true,exportController=null,requestedPage=null
  const split=value=>String(value||'').split(/[,，\n]/).map(s=>s.trim()).filter(Boolean)
  const shownSessions=computed(()=>workspace.sessions.filter(s=>(s.name+' '+s.id).toLowerCase().includes(sessionQuery.value.toLowerCase())))
@@ -88,6 +99,21 @@ export default {name:'ArchiveChatLog',components:{UiIcon,UiAvatar,UiDialog,UiPag
      error.value=e.message;rawLogs.value=[];total.value=null
      return true
    }finally{if(isCurrent())loading.value=false}
+ }
+ const identityChoices=computed(()=>Array.from(new Map(visibleLogs.value.filter(message=>message.senderId).map(message=>[message.senderId,{id:message.senderId,name:message.senderName}])).values()))
+ const openIdentity=()=>{
+   identityChoice.value=identityChoices.value.some(sender=>sender.id===localState.selfId)?localState.selfId:''
+   identityError.value='';identityOpen.value=true
+ }
+ const saveIdentity=async()=>{
+   if(!isLocal.value || identitySaving.value || !identityChoices.value.some(sender=>sender.id===identityChoice.value))return
+   identitySaving.value=true;identityError.value=''
+   try{
+     await localRequest('self',{id:identityChoice.value})
+     identityOpen.value=false
+     await loadMessages(page.value)
+   }catch(e){identityError.value=e.message}
+   finally{identitySaving.value=false}
  }
  const retryMessages=()=>loadMessages(requestedPage)
  const search=()=>{appliedKeyword.value=keyword.value.trim();return loadMessages()}
@@ -160,81 +186,98 @@ export default {name:'ArchiveChatLog',components:{UiIcon,UiAvatar,UiDialog,UiPag
    finally{exportController=null;exporting.value=false}
  }
  onMounted(async()=>{applyRoute();await loadWorkspace();if(alive&&(demoEnabled||isLocal.value)&&!searched.value&&workspace.sessions.length)chooseSession(workspace.sessions[0])});onUnmounted(()=>{alive=false;sequence++;exportController?.abort()})
- return {isLocal,workspace,sessionQuery,shownSessions,keyword,appliedKeyword,talkers,startDate,endDate,extraKeywords,matchMode,page,pageSize,total,rawLogs,visibleLogs,loading,searched,error,currentName,currentSession,highlights,hasNext,filterCount,filtersOpen,exportOpen,filterError,exportError,exporting,exportFormat,exportScope,exportDraft,exportProgress,openExport,closeExport,sessionPicker,sessionLimit,resultsHeading,draft,dateKey,formatTime,copyText,selectSession,showMoreSessions,changePage,loadMessages,retryMessages,pageNotice,search,openFilters,applyFilters,resetFilters,exportMessages,reloadWorkspace:()=>loadWorkspace(true)}
+ return {isLocal,localState,identityOpen,identityChoices,identityChoice,identitySaving,identityError,openIdentity,saveIdentity,workspace,sessionQuery,shownSessions,keyword,appliedKeyword,talkers,startDate,endDate,extraKeywords,matchMode,page,pageSize,total,rawLogs,visibleLogs,loading,searched,error,currentName,currentSession,highlights,hasNext,filterCount,filtersOpen,exportOpen,filterError,exportError,exporting,exportFormat,exportScope,exportDraft,exportProgress,openExport,closeExport,sessionPicker,sessionLimit,resultsHeading,draft,dateKey,formatTime,copyText,selectSession,showMoreSessions,changePage,loadMessages,retryMessages,pageNotice,search,openFilters,applyFilters,resetFilters,exportMessages,reloadWorkspace:()=>loadWorkspace(true)}
 }}
 </script>
 
 <style scoped>
 .chat-page {
   display: grid;
-  grid-template-columns: clamp(180px, 21vw, 260px) minmax(0, 1fr);
-  gap: clamp(14px, 2vw, 28px);
+  grid-template-columns: clamp(180px, 23vw, 280px) minmax(0, 1fr);
+  gap: var(--space-4);
   align-items: start;
 }
 .chat-session-rail {
   position: sticky;
-  inset-block-start: 16px;
+  inset-block-start: var(--space-4);
   min-width: 0;
-  padding-inline-end: 12px;
-  border-inline-end: 1px solid var(--line);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
 }
 .chat-session-rail h2 {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-block-end: 8px;
+  gap: var(--space-2);
+  margin: var(--space-3) var(--space-3) var(--space-2);
   font-size: 15px;
 }
-.chat-session-rail > .search-field { min-width: 0; max-width: none; margin-block-end: 8px; }
+.chat-session-rail > .search-field { min-width: 0; max-width: none; margin: 0 var(--space-3) var(--space-3); }
 .session-choices {
   max-block-size: max(10rem, calc(100dvh - 8rem));
   overflow-y: auto;
   scrollbar-width: thin;
-  padding: 3px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 var(--radius) var(--radius);
 }
-.session-choices .chat-side-item { margin: 0; min-height: 44px; padding-block: 8px; }
-.session-choices .chat-side-item:not(.selected):hover { background: var(--soft); }
-.session-choices .scope-note { padding-block: 8px; }
-.chat-results { min-width: 0; }
-.conversation-heading { display: flex; align-items: center; gap: 4px; }
+.session-choices .chat-side-item {
+  margin: 0; min-height: 56px; padding: var(--space-2) var(--space-3);
+  border-radius: 0; border-bottom: 1px solid var(--line); gap: var(--space-2);
+}
+.session-choices .chat-side-item strong { font-size: 13px; margin-bottom: 0; }
+.session-choices .chat-side-item p, .session-choices .chat-side-item time { font-size: 11px; }
+.session-choices .chat-side-item:not(.selected):hover { background: var(--surface-subtle); }
+.session-choices .chat-side-item.selected { background: var(--accent-soft); color: var(--on-accent-soft); }
+.session-choices .chat-side-item:focus-visible { outline-offset: -2px; }
+.session-choices .scope-note, .session-choices > .btn { margin-inline: var(--space-3); }
+.chat-results { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.chat-results > .result-note, .chat-results > .scope-note { margin-inline: var(--space-3); }
+.conversation-heading { display: flex; align-items: center; gap: var(--space-1); padding: var(--space-3); border-bottom: 1px solid var(--line); }
 .conversation-heading h2 {
   flex: 1;
   min-width: 0;
-  font-size: clamp(18px, 2vw, 25px);
+  font-size: clamp(16px, 2vw, 20px);
   line-height: 1.3;
   overflow-wrap: anywhere;
   scroll-margin-block-start: 16px;
 }
-.conversation-heading h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.conversation-heading h2:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .conversation-search {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin: 10px 0;
+  gap: var(--space-2);
+  margin: var(--space-3);
 }
 .conversation-search .search-field { min-width: min(100%, 8rem); max-width: none; }
 .conversation-search button { flex: none; }
 .chat-page .result-note { padding-inline: 0; }
-.conversation-messages { padding-block: 5px 0; }
+.conversation-messages { padding: var(--space-3); background: var(--chat-bg); border-block: 1px solid var(--line); }
+.conversation-messages .message-row { gap: var(--space-2); }
+.conversation-messages .message-meta :is(strong, time) { font-size: 11px; }
+.conversation-messages .message-bubble { background: var(--surface); color: var(--ink); border-radius: 0 var(--radius-control) var(--radius-control) var(--radius-control); }
+.conversation-messages .self .message-bubble { background: var(--chat-out); color: var(--chat-out-ink); border-radius: var(--radius-control) 0 var(--radius-control) var(--radius-control); }
 .conversation-messages .state-panel { min-height: 170px; }
-.conversation-messages .message-row { margin: 0 0 14px; max-width: 100%; flex-direction: row; }
-.conversation-messages .message-meta { flex-direction: row; }
-.conversation-messages .message-column { text-align: start; flex: 1; }
-.conversation-messages .message-bubble { max-inline-size: min(100%, 76ch); }
-.chat-page .ui-pager { padding-inline: 0; }
+.conversation-messages .message-row { margin: 0 0 var(--space-4); max-width: 100%; }
+.conversation-messages .message-column {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: start;
+}
+.conversation-messages .self .message-column { align-items: flex-end; }
+.conversation-messages .message-meta { flex-wrap: wrap; }
+.conversation-messages .message-bubble { max-inline-size: min(100%, 76ch); font-size: 14px; }
+.chat-page .ui-pager { padding-inline: var(--space-3); }
 @media (max-width: 640px) {
   .chat-page { grid-template-columns: minmax(0, 1fr); }
-  .chat-session-rail {
-    position: static;
-    padding: 0 0 8px;
-    border-inline-end: 0;
-    border-block-end: 1px solid var(--line);
-  }
+  .chat-session-rail { position: static; }
   .session-choices { max-block-size: clamp(7rem, 24dvh, 12rem); }
 }
 @media (max-width: 480px) {
-  .conversation-search .search-field { padding-inline: 7px; }
-  .conversation-search .btn { padding-inline: 8px; }
+  .conversation-heading, .conversation-messages { padding: var(--space-2); }
+  .conversation-search { margin: var(--space-2); }
+  .conversation-search .search-field, .conversation-search .btn { padding-inline: var(--space-2); }
 }
 </style>

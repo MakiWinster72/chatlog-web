@@ -19,13 +19,15 @@ export async function readMessages(source,index,tables,path,archive,report,check
     const col=(name,fallback='NULL')=>table.columns.has(name.toLowerCase())?'m.'+quote(table.columns.get(name.toLowerCase())):fallback
     const bounded=name=>`CASE WHEN length(${col(name)})<=${LIMITS.textBytes} THEN ${col(name)} ELSE NULL END AS ${quote(name)}`
     const senderJoin=has(names,['user_name']) && has(table,['real_sender_id'])
-    const outgoing=senderJoin && has(send,['chat_name_id','msg_local_id'])
-    const sent=outgoing?`EXISTS(SELECT 1 FROM ${quote(send.name)} si JOIN ${quote(names.name)} sn ON sn.rowid=si.${quote(send.columns.get('chat_name_id'))} WHERE sn.${quote(names.columns.get('user_name'))}=? AND si.${quote(send.columns.get('msg_local_id'))}=${col('local_id')})`:'0'
-    const sql=`SELECT CAST(m.rowid AS TEXT) AS row_id,CAST(${col('local_id')} AS TEXT) AS local_id,CAST(${col('server_id')} AS TEXT) AS server_id,CAST(${col('sort_seq','0')} AS TEXT) AS sort_seq,CAST(${col('local_type','0')} AS TEXT) AS local_type,${col('create_time')} AS create_time,${bounded('message_content')},${bounded('compress_content')},${col('WCDB_CT_message_content')} AS WCDB_CT_message_content,${col('WCDB_CT_compress_content')} AS WCDB_CT_compress_content,(length(${col('message_content')})>${LIMITS.textBytes} OR length(${col('compress_content')})>${LIMITS.textBytes}) AS oversized,${senderJoin?'CAST(n.'+quote(names.columns.get('user_name'))+' AS TEXT)':"''"} AS sender,${sent} AS outgoing FROM ${quote(table.name)} m ${senderJoin?'LEFT JOIN '+quote(names.name)+' n ON n.rowid='+col('real_sender_id'):''} ORDER BY m.rowid`
+    const hasSendInfo=has(names,['user_name']) && has(send,['chat_name_id','msg_local_id']) && has(table,['local_id']) && !talker.startsWith('unknown:')
+    const sent=hasSendInfo?`EXISTS(SELECT 1 FROM ${quote(send.name)} si JOIN ${quote(names.name)} sn ON sn.rowid=si.${quote(send.columns.get('chat_name_id'))} WHERE sn.${quote(names.columns.get('user_name'))}=? AND si.${quote(send.columns.get('msg_local_id'))}=${col('local_id')})`:'0'
+    // WCDB 4.x can retain the send status even when SendInfo has no matching row.
+    const outgoing=`CASE WHEN ${col('status')}=2 OR ${sent} THEN 1 ELSE 0 END`
+    const sql=`SELECT CAST(m.rowid AS TEXT) AS row_id,CAST(${col('local_id')} AS TEXT) AS local_id,CAST(${col('server_id')} AS TEXT) AS server_id,CAST(${col('sort_seq','0')} AS TEXT) AS sort_seq,CAST(${col('local_type','0')} AS TEXT) AS local_type,${col('create_time')} AS create_time,${bounded('message_content')},${bounded('compress_content')},${col('WCDB_CT_message_content')} AS WCDB_CT_message_content,${col('WCDB_CT_compress_content')} AS WCDB_CT_compress_content,(length(${col('message_content')})>${LIMITS.textBytes} OR length(${col('compress_content')})>${LIMITS.textBytes}) AS oversized,${senderJoin?'CAST(n.'+quote(names.columns.get('user_name'))+' AS TEXT)':"''"} AS sender,${outgoing} AS outgoing FROM ${quote(table.name)} m ${senderJoin?'LEFT JOIN '+quote(names.name)+' n ON n.rowid='+col('real_sender_id'):''} ORDER BY m.rowid`
     const before={messages:report.messages,unparsed:report.unparsed,unknownDates:report.unknownDates}
     exec(index,'SAVEPOINT message_table')
     try {
-      await each(source,sql,outgoing?[talker]:[],row=>{
+      await each(source,sql,hasSendInfo?[talker]:[],row=>{
         const parsed=classify(row), id=rowId(archive,path,table.name,row.local_id,row.row_id), time=timestamp(row.create_time), sender=string(row.sender)
         const name=rows(index,'SELECT name FROM contacts WHERE id=?',[sender])[0]?.name || sender || (row.outgoing?'我（发送状态）':'未知发送者')
         const attachment=parsed.attachments[0]?{...parsed.attachments[0],id:id+':0',archiveId:archive}:null

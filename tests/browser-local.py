@@ -72,8 +72,9 @@ try:
       assert any(item['serverId']=='9007199254740993' for item in messages['data'])
       checked('composite IDs prevent shard collisions and preserve 64-bit server IDs')
       assert any(item['content']=='中文设计 压缩正文验证' for item in messages['data'])
-      assert any(item['isSelf'] for item in messages['data'])
-      checked('Zstd content decoded and sender identities mapped per shard')
+      assert {item['sourcePath'].split('/')[-1] for item in messages['data'] if item['isSelf']} == {'message_0.db','message_1.db'}
+      assert all(item['isSelf'] == (item['senderId'] == 'wxid_self') for item in messages['data'])
+      checked('Zstd content decoded, SendInfo and WCDB status both identify the sender')
       assert rpc(page,'chatlog',{'keyword':'春风','limit':20})['total']==2
       checked('two-character Chinese search reaches both shards beyond first page')
       assert rpc(page,'chatlog',{'keyword':'设计%_'})['total']==2
@@ -92,6 +93,33 @@ try:
         assert not page.locator('.state-panel.error').count(),page.locator('body').inner_text()
         if route in ['chatlog','analytics','media']:page.screenshot(path=str(OUT/(route+'.png')),full_page=True)
         checked('local source desktop route: '+route)
+      page.goto('http://127.0.0.1:8780/chatlog')
+      expect(page.locator('.message-row.self').first).to_be_visible()
+      expect(page.locator('.message-row:not(.self)').first).to_be_visible()
+      for width in [1440,390]:
+        page.set_viewport_size({'width':width,'height':1050})
+        assert page.locator('.message-row').evaluate_all('''rows => rows.every(row => {
+          const box=row.getBoundingClientRect();
+          const avatar=row.querySelector('.ui-avatar').getBoundingClientRect();
+          const bubble=row.querySelector('.message-bubble').getBoundingClientRect();
+          return row.classList.contains('self')
+            ? Math.abs(box.right-avatar.right)<1 && bubble.right<avatar.left
+            : Math.abs(box.left-avatar.left)<1 && bubble.left>avatar.right;
+        })''')
+      page.set_viewport_size({'width':1440,'height':1050})
+      checked('SQLite archive shows self on the right and others on the left on desktop and mobile')
+      rpc(page,'self',{'id':'fixture-nonmatching-id'})
+      page.get_by_role('button',name='刷新当前记录',exact=True).click()
+      expect(page.locator('.message-row:not(.self)').first).to_be_visible()
+      expect(page.locator('.message-row.self')).to_have_count(0)
+      page.get_by_role('button',name='设置自己',exact=True).click()
+      page.get_by_label('哪个是你？').select_option('wxid_self')
+      page.get_by_role('button',name='保存并靠右显示',exact=True).click()
+      expect(page.locator('.message-row.self').first).to_be_visible()
+      assert rpc(page,'status')['selfId']=='wxid_self'
+      page.reload()
+      expect(page.locator('.message-row.self').first).to_be_visible()
+      checked('all-left archive can set self from visible senders and persists after reload')
       page.goto('http://127.0.0.1:8780/chatlog?keyword=普通文本')
       expect(page.locator('.message-row')).to_have_count(2,timeout=30000)
       assert page.evaluate('window.__unsafe') is None

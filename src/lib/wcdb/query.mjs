@@ -3,7 +3,7 @@ import { rows, getInfo } from './sql.mjs'
 import { conditions, pageBounds } from './filters.mjs'
 
 export function mapMessage(row,selfId) {
-  const isSelf=selfId?row.senderId===selfId:row.outgoing===1
+  const isSelf=selfId && row.senderId ? row.senderId===selfId : row.outgoing===1
   return {...row,time:row.timeMs?new Date(row.timeMs).toISOString():null,isSelf,senderName:isSelf?'我':row.senderName,attachments:row.attachment?[JSON.parse(row.attachment)]:[],source:'local-wcdb',type:row.kind}
 }
 export function queryMessages(db,params={}) {
